@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+# Pulumi local state and plugin caches
+.pulumi/
+# Database dumps never belong in git
+*.dump
+*.counts.json
+# Secrets: only .env.example is committed
+.env*
+!.env.example
+# Local agent workspaces
+.superpowers/
+.DS_Store
