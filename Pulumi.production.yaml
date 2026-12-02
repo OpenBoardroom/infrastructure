@@ -7,3 +7,4 @@ config:
   openboardroom:dbPort: "5432"
   openboardroom:dbName: openboardroom
   openboardroom:backupRetentionDays: "30"
+encryptionsalt: v1:m3GwRv1GQXE=:v1:4tZLXLp4QQn4FjzZ:iD/IGeYa7Op2q4FTUkWMPYHa2gTbhA==

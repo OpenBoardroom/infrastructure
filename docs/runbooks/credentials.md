@@ -2,6 +2,8 @@
 
 Every credential belongs to the organization's accounts and is created by Quinn by hand, one per purpose (ADR-0005). None can create other credentials. Nothing here holds a real value: this repository is public.
 
+**R2 must be activated first** (Cloudflare dashboard → R2 → Purchase R2; the free tier needs a card on file). Until it is, the account's S3 endpoint refuses every connection with "tls: handshake failure", and after activation it took about five minutes to start answering (2026-12-02). Create the R2 buckets and API tokens after activation.
+
 ## GitHub Actions secrets
 
 Set as **environment secrets** of the `infrastructure` repository's `production` environment, not as org-level or repository secrets: only environment secrets wait for the environment's approval.

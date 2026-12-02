@@ -39,3 +39,17 @@ def test_pulumi_waits_for_setup_on_prs_but_not_on_main() -> None:
     assert "id: ready" in workflow
     assert "steps.ready.outputs.ok == 'true'" in workflow
     assert "::notice::" in workflow and "::error::" in workflow
+
+
+def test_stack_salt_is_committed() -> None:
+    # CI only selects the stack; it decrypts with this salt and the passphrase.
+    assert "encryptionsalt: v1:" in (ROOT / "Pulumi.production.yaml").read_text()
+
+
+def test_r2_state_backend_uses_path_style() -> None:
+    # R2's certificate covers <account>.r2.cloudflarestorage.com, not a bucket
+    # subdomain of it, so the state backend must address buckets by path.
+    workflow = (ROOT / ".github" / "workflows" / "pulumi.yml").read_text()
+    runbook = (ROOT / "docs" / "runbooks" / "setup-database.md").read_text()
+    assert "use_path_style=true" in workflow
+    assert "use_path_style=true" in runbook

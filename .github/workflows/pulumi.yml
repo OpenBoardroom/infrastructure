@@ -27,7 +27,8 @@ jobs:
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_STATE_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
       AWS_REGION: auto
-      PULUMI_BACKEND_URL: s3://openboardroom-pulumi-state?endpoint=${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com&region=auto
+      # Path-style addressing: R2's certificate doesn't cover bucket subdomains.
+      PULUMI_BACKEND_URL: s3://openboardroom-pulumi-state?endpoint=${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com&region=auto&use_path_style=true
       PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
