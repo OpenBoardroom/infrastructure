@@ -1,0 +1,51 @@
+name: Nightly backup
+
+# pg_dump as backup_ro, uploaded to R2 with the table counts the restore test
+# checks against. Runs at 07:17 UTC (about 2 a.m. US Eastern).
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      BUCKET: openboardroom-db-backups
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.13.9"
+      - run: uv sync
+      - name: Dump with the server's own major version
+        run: |
+          docker run --rm -e DATABASE_URL postgres:17 sh -c 'pg_dump -Fc "$DATABASE_URL"' > backup.dump
+          test -s backup.dump
+      - name: Record table counts
+        run: uv run python -m infra.backup counts "$DATABASE_URL" backup.counts.json
+      - name: Upload to R2
+        run: |
+          DAY=$(date -u +%F)
+          aws s3 cp backup.dump "s3://$BUCKET/daily/$DAY.dump" --endpoint-url "$R2_ENDPOINT"
+          aws s3 cp backup.counts.json "s3://$BUCKET/daily/$DAY.counts.json" --endpoint-url "$R2_ENDPOINT"
+      - name: Check the upload isn't empty
+        run: |
+          DAY=$(date -u +%F)
+          SIZE=$(aws s3api head-object --bucket "$BUCKET" --key "daily/$DAY.dump" \
+            --endpoint-url "$R2_ENDPOINT" --query ContentLength --output text)
+          echo "uploaded $SIZE bytes"
+          test "$SIZE" -gt 0

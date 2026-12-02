@@ -1,0 +1,55 @@
+name: Pulumi
+
+# preview on pull requests from this repository; up on main after Quinn merges
+# (handbook: pulumi up runs only from CI). State lives in an org-owned R2 bucket;
+# secret config is set from Actions secrets on each run and never committed.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pulumi
+  cancel-in-progress: false
+
+jobs:
+  pulumi:
+    # Secrets aren't given to pull requests from forks; skip them.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_STATE_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_STATE_SECRET_ACCESS_KEY }}
+      AWS_REGION: auto
+      PULUMI_BACKEND_URL: s3://openboardroom-pulumi-state?endpoint=${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com&region=auto
+      PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.13.9"
+      - run: uv sync
+      - name: Install the Pulumi CLI
+        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
+        with:
+          command: version
+      - name: Select the stack and set secret config from Actions secrets
+        run: |
+          pulumi stack select production --create
+          pulumi config set cloudflare:accountId "${{ secrets.R2_ACCOUNT_ID }}"
+          printf '%s' "$DB_HOST" | pulumi config set --secret dbHost
+          printf '%s' "$WEB_RO_PASSWORD" | pulumi config set --secret webRoPassword
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          WEB_RO_PASSWORD: ${{ secrets.WEB_RO_PASSWORD }}
+      - name: Preview
+        if: github.event_name == 'pull_request'
+        run: pulumi preview --stack production --diff
+      - name: Apply
+        if: github.event_name == 'push'
+        run: pulumi up --stack production --yes

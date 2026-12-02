@@ -1,0 +1,56 @@
+name: Monthly restore test
+
+# Restore the latest backup into the stock postgres:17 image and compare every
+# table's count with the counts recorded beside the dump. A pass proves the
+# data restores anywhere, not only on the current host (ADR-0005).
+on:
+  schedule:
+    - cron: "23 8 3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    environment: production
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      BUCKET: openboardroom-db-backups
+      RESTORED_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.13.9"
+      - run: uv sync
+      - name: Download the latest backup
+        run: |
+          KEY=$(aws s3 ls "s3://$BUCKET/daily/" --endpoint-url "$R2_ENDPOINT" \
+            | awk '{print $4}' | grep '\.dump$' | sort | tail -1)
+          test -n "$KEY"
+          echo "restoring $KEY"
+          aws s3 cp "s3://$BUCKET/daily/$KEY" backup.dump --endpoint-url "$R2_ENDPOINT"
+          aws s3 cp "s3://$BUCKET/daily/${KEY%.dump}.counts.json" backup.counts.json --endpoint-url "$R2_ENDPOINT"
+      - name: Restore into stock postgres:17
+        run: |
+          docker exec -i "${{ job.services.postgres.id }}" \
+            pg_restore --no-owner --no-privileges --exit-on-error -U postgres -d postgres < backup.dump
+      - name: Compare every table's count
+        run: uv run python -m infra.backup compare backup.counts.json "$RESTORED_URL"
