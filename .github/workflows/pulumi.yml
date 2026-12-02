@@ -32,16 +32,34 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
     steps:
+      # Until Quinn sets up the production environment's secrets (credentials.md),
+      # a PR's preview is skipped with a notice; an apply on main fails loudly.
+      - name: Check the production environment is set up
+        id: ready
+        run: |
+          if [ -n "$PULUMI_CONFIG_PASSPHRASE" ] && [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            echo "::error::The production environment's secrets aren't set (docs/runbooks/credentials.md)"
+            exit 1
+          else
+            echo "::notice::Skipping pulumi preview: the production environment isn't set up yet (docs/runbooks/credentials.md)"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.ready.outputs.ok == 'true'
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        if: steps.ready.outputs.ok == 'true'
         with:
           version: "0.13.9"
       - run: uv sync
+        if: steps.ready.outputs.ok == 'true'
+      # With no `command`, the action only installs the CLI; the steps below run it.
       - name: Install the Pulumi CLI
+        if: steps.ready.outputs.ok == 'true'
         uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
-        with:
-          command: version
       - name: Select the stack and set secret config from Actions secrets
+        if: steps.ready.outputs.ok == 'true'
         run: |
           # The stack and its encryption salt are created once by hand (setup-database.md),
           # so a missing stack fails here instead of being recreated with a new salt.
@@ -53,8 +71,8 @@ jobs:
           DB_HOST: ${{ secrets.DB_HOST }}
           WEB_RO_PASSWORD: ${{ secrets.WEB_RO_PASSWORD }}
       - name: Preview
-        if: github.event_name == 'pull_request'
+        if: steps.ready.outputs.ok == 'true' && github.event_name == 'pull_request'
         run: pulumi preview --stack production --diff
       - name: Apply
-        if: github.event_name == 'push'
+        if: steps.ready.outputs.ok == 'true' && github.event_name == 'push'
         run: pulumi up --stack production --yes
