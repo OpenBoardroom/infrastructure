@@ -1,0 +1,9 @@
+# Non-secret settings only. Secrets are set in CI's encrypted config, never here:
+#   pulumi config set --secret dbHost ...
+#   pulumi config set --secret webRoPassword ...
+#   pulumi config set cloudflare:accountId ...
+config:
+  openboardroom:access: direct
+  openboardroom:dbPort: "5432"
+  openboardroom:dbName: openboardroom
+  openboardroom:backupRetentionDays: "30"

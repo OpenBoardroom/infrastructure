@@ -37,3 +37,6 @@ convention = "google"
 [tool.pyright]
 typeCheckingMode = "strict"
 include = ["infra", "tests"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
