@@ -3,6 +3,8 @@ name: Pulumi
 # preview on pull requests from this repository; up on main after Quinn merges
 # (handbook: pulumi up runs only from CI). State lives in an org-owned R2 bucket;
 # secret config is set from Actions secrets on each run and never committed.
+# The secrets are the `production` environment's, which requires Quinn's
+# approval, so no run (a branch's preview included) gets them unreviewed.
 on:
   pull_request:
   push:
@@ -28,6 +30,7 @@ jobs:
       PULUMI_BACKEND_URL: s3://openboardroom-pulumi-state?endpoint=${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com&region=auto
       PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
@@ -40,8 +43,10 @@ jobs:
           command: version
       - name: Select the stack and set secret config from Actions secrets
         run: |
-          pulumi stack select production --create
-          pulumi config set cloudflare:accountId "${{ secrets.R2_ACCOUNT_ID }}"
+          # The stack and its encryption salt are created once by hand (setup-database.md),
+          # so a missing stack fails here instead of being recreated with a new salt.
+          pulumi stack select production
+          pulumi config set cloudflare:accountId "$CLOUDFLARE_ACCOUNT_ID"
           printf '%s' "$DB_HOST" | pulumi config set --secret dbHost
           printf '%s' "$WEB_RO_PASSWORD" | pulumi config set --secret webRoPassword
         env:

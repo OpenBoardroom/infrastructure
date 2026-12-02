@@ -65,3 +65,22 @@ def test_restore_test_fails_on_count_differences() -> None:
     workflow = (ROOT / ".github" / "workflows" / "restore-test.yml").read_text()
     assert "python -m infra.backup compare" in workflow
     assert "postgres:17" in workflow
+
+
+def test_compare_counts_refuses_an_empty_backup() -> None:
+    # Final review: a dump of the wrong database has no tables and must not pass.
+    assert compare_counts({}, {}) == ["no tables in the backup's counts"]
+
+
+def test_backup_masks_the_database_host() -> None:
+    # Final review: connection errors print the host; this repo's logs are public.
+    workflow = (ROOT / ".github" / "workflows" / "backup.yml").read_text()
+    assert "::add-mask::" in workflow
+    assert workflow.index("::add-mask::") < workflow.index("pg_dump -Fc")
+
+
+def test_pulumi_never_creates_the_stack_in_ci() -> None:
+    # Final review: the stack (and its encryption salt) is created once by hand.
+    workflow = (ROOT / ".github" / "workflows" / "pulumi.yml").read_text()
+    assert "--create" not in workflow
+    assert '${{ secrets.R2_ACCOUNT_ID }}"' not in workflow.split("run: |", 1)[1]

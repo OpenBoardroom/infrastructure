@@ -46,3 +46,15 @@ def test_no_host_or_password_in_docs_or_config() -> None:
         )
     ]
     assert leaks == []
+
+
+def test_data_load_needs_no_superuser() -> None:
+    # Final review: --disable-triggers needs a superuser; obr_owner runs the load.
+    assert "--disable-triggers" not in (RUNBOOKS / "setup-database.md").read_text()
+
+
+def test_secrets_are_environment_secrets() -> None:
+    # Final review: only environment secrets wait for the production approval.
+    credentials = (RUNBOOKS / "credentials.md").read_text()
+    assert "environment secrets" in credentials
+    assert "required reviewer" in credentials

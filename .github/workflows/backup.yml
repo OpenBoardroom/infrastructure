@@ -31,6 +31,12 @@ jobs:
         with:
           version: "0.13.9"
       - run: uv sync
+      # GitHub masks only the whole URL; connection errors print the host, and
+      # this repository's logs are public.
+      - name: Mask the database host
+        run: |
+          HOST=$(printf '%s' "$DATABASE_URL" | sed -E 's#^[a-z]+://[^@]*@([^:/?]+).*#\1#')
+          echo "::add-mask::$HOST"
       - name: Dump with the server's own major version
         run: |
           docker run --rm -e DATABASE_URL postgres:17 sh -c 'pg_dump -Fc "$DATABASE_URL"' > backup.dump

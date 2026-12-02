@@ -38,14 +38,15 @@ From the development database, data only, in one transaction:
 cd backend
 docker compose exec -T postgres pg_dump -U obr_owner --data-only --exclude-table=schema_migrations -Fc openboardroom > /tmp/data.dump
 docker run --rm -i -e PGURL="postgres://obr_owner:…@<host>:5432/openboardroom?sslmode=require" postgres:17 \
-  sh -c 'pg_restore --data-only --no-owner --disable-triggers --single-transaction -d "$PGURL"' < /tmp/data.dump
+  sh -c 'pg_restore --data-only --no-owner --single-transaction --exit-on-error -d "$PGURL"' < /tmp/data.dump
 ```
 
-`--disable-triggers` lets the foreign keys load in any order (Postgres checks them when the triggers come back). Identity sequences come across with the data.
+`pg_dump` writes data-only output in foreign-key order, so the load needs no superuser and no trigger tricks. Identity sequences come across with the data. Both databases must be at the same migration version: compare `select max(version) from schema_migrations` on each first.
 
 ## 5. Compare and switch
 
 1. Compare every table's count: run `python -m infra.backup counts` against both databases and diff the two files. Record the counts in the PR.
 2. As `web_ro`, check `select count(*) from published_disclosure_findings` returns 70, and that `select 1 from ballot_items` is refused.
 3. Point the laptop's `.env` at production (`OBR_DATABASE_URL` as `pipeline_rw`). Keep the development database for development and tests.
-4. Set the Actions secrets ([credentials.md](credentials.md)) and merge: CI runs `pulumi up`. Then run `backup.yml` and `restore-test.yml` once by hand.
+4. Create the Pulumi stack once, from the laptop, with the state bucket's credentials and the passphrase in the environment: `pulumi login "s3://openboardroom-pulumi-state?endpoint=<account>.r2.cloudflarestorage.com&region=auto"`, then `pulumi stack init production --secrets-provider passphrase`. Commit the `encryptionsalt` line it adds to `Pulumi.production.yaml` (not a secret). CI never creates the stack.
+5. Set up the `production` environment and its secrets ([credentials.md](credentials.md)), then merge: CI runs `pulumi up` after your approval. Then run `backup.yml` and `restore-test.yml` once by hand.

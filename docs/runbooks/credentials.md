@@ -4,7 +4,9 @@ Every credential belongs to the organization's accounts and is created by Quinn 
 
 ## GitHub Actions secrets
 
-Set as org-level secrets in `OpenBoardroom`, available to the `infrastructure` repository's `production` environment.
+Set as **environment secrets** of the `infrastructure` repository's `production` environment, not as org-level or repository secrets: only environment secrets wait for the environment's approval.
+
+**Set up the environment first** (Quinn, repository settings → Environments → `production`): add yourself as a **required reviewer**. Then every run that uses these secrets (a pull request's `pulumi preview`, the `pulumi up` after a merge, each backup and restore test) waits for your approval, so no branch's code gets them unreviewed. For the nightly backup to run unattended, allow the `backup.yml` and `restore-test.yml` runs from `main` to skip review, or approve them as they come **(verify the cleanest setting at setup)**.
 
 | Secret | What it is | Scope | Used by | Rotate |
 |---|---|---|---|---|
@@ -27,7 +29,7 @@ Set as org-level secrets in `OpenBoardroom`, available to the `infrastructure` r
 | `web_ro` | `WEB_RO_PASSWORD`, and Hyperdrive | As above |
 | `backup_ro` | `BACKUP_DATABASE_URL` | As above |
 
-`db/roles.sql` is safe to rerun: it keeps the roles and only sets new passwords. Rotate one role at a time and update its one consumer straight away; nothing else uses it.
+`db/roles.sql` is safe to rerun: it keeps the roles and only sets new passwords. It takes all four passwords on every run, so rotating one means passing the other three unchanged. Update the rotated role's one consumer straight away; nothing else uses it.
 
 ## Accounts
 

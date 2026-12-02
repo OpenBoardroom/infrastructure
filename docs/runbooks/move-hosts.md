@@ -6,7 +6,7 @@ The host is a replaceable part (ADR-0005). The same steps move it to another man
 
 1. **Provision** Postgres 17 on the new host, and run [`db/roles.sql`](../../db/roles.sql) as its admin.
 2. **Migrate** the schema as `obr_owner` with the backend's dbmate (`setup-database.md` step 3).
-3. **Restore** a fresh dump. Pause the pipeline, take a new backup (`backup.yml` by hand), and restore it with `pg_restore --no-owner --no-privileges` (the roles and grants already exist), or load data only as in `setup-database.md` step 4.
+3. **Load the data.** Pause the pipeline, then load data only, as in `setup-database.md` step 4, from the old host (or from the latest backup: `pg_restore --data-only`). Step 2 already made the schema and its grants. (A full restore with no dbmate, as in `backup-restore.md`, is the alternative; don't combine the two.)
 4. **Compare** every table's count against the counts saved with that backup (`python -m infra.backup compare`).
 5. **Switch the secrets:** `DB_HOST` and `WEB_RO_PASSWORD`, then rerun `pulumi.yml` on `main` (Hyperdrive's origin); `BACKUP_DATABASE_URL`; the laptop's `.env`.
 6. **Verify** `https://openboardroom.org/healthz/db` prints `ok`.

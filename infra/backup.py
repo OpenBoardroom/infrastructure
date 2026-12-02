@@ -43,7 +43,12 @@ def table_counts(conn: psycopg.Connection) -> dict[str, int]:
 
 
 def compare_counts(expected: dict[str, int], actual: dict[str, int]) -> list[str]:
-    """One message per table whose count differs or that one side lacks, sorted by table."""
+    """One message per table whose count differs or that one side lacks, sorted by table.
+
+    A backup with no tables (the wrong database, an empty dump) never passes.
+    """
+    if not expected:
+        return ["no tables in the backup's counts"]
     problems: list[str] = []
     for table in sorted(expected.keys() | actual.keys()):
         want, got = expected.get(table), actual.get(table)
