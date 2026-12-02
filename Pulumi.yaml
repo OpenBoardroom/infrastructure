@@ -1,0 +1,6 @@
+name: openboardroom
+description: OpenBoardroom's Cloudflare resources (Hyperdrive and the backup bucket)
+runtime:
+  name: python
+  options:
+    toolchain: uv
