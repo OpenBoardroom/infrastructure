@@ -107,3 +107,24 @@ def test_outputs_exported() -> Any:
 def assert_outputs(hyperdrive_id: str, bucket: str) -> None:
     assert hyperdrive_id == "openboardroom-web-ro_id"
     assert bucket == "openboardroom-db-backups"
+
+
+def test_account_id_is_a_project_setting() -> None:
+    # The Cloudflare provider rejects `cloudflare:accountId` (pulumi-cloudflare 6
+    # takes the account per resource), so the stack reads its own setting.
+    from infra.stack import load_config
+
+    pulumi.runtime.set_config("openboardroom:accountId", "acct-123")
+    pulumi.runtime.set_config("openboardroom:dbHost", "db.example.org")
+    pulumi.runtime.set_config("openboardroom:webRoPassword", "pw")
+    assert load_config().account_id == "acct-123"
+
+
+def test_workflow_never_sets_provider_account_id() -> None:
+    from pathlib import Path
+
+    workflow = (
+        Path(__file__).resolve().parents[1] / ".github" / "workflows" / "pulumi.yml"
+    ).read_text()
+    assert "cloudflare:accountId" not in workflow
+    assert "pulumi config set accountId" in workflow

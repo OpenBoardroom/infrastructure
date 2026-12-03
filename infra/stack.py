@@ -58,7 +58,9 @@ def load_config() -> StackConfig:
     if access not in ("direct", "tunnel"):
         raise ValueError(f"access must be direct or tunnel, not {access!r}")
     return StackConfig(
-        account_id=pulumi.Config("cloudflare").require("accountId"),
+        # Our own setting: the Cloudflare provider rejects `cloudflare:accountId`
+        # (pulumi-cloudflare 6 takes the account on each resource).
+        account_id=cfg.require("accountId"),
         access=access,
         host=cfg.require_secret("dbHost"),
         port=cfg.get_int("dbPort") or 5432,

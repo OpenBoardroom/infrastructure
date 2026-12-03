@@ -65,7 +65,7 @@ jobs:
           # The stack and its encryption salt are created once by hand (setup-database.md),
           # so a missing stack fails here instead of being recreated with a new salt.
           pulumi stack select production
-          pulumi config set cloudflare:accountId "$CLOUDFLARE_ACCOUNT_ID"
+          pulumi config set accountId "$CLOUDFLARE_ACCOUNT_ID"
           printf '%s' "$DB_HOST" | pulumi config set --secret dbHost
           printf '%s' "$WEB_RO_PASSWORD" | pulumi config set --secret webRoPassword
         env:
