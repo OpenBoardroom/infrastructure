@@ -60,6 +60,32 @@ def test_secrets_are_environment_secrets() -> None:
     assert "required reviewer" in credentials
 
 
+def workflow(name: str) -> str:
+    return (ROOT / ".github" / "workflows" / name).read_text()
+
+
+def secrets_of(*names: str) -> set[str]:
+    return {s for n in names for s in re.findall(r"secrets\.([A-Z0-9_]+)", workflow(n))}
+
+
+def test_backups_run_in_their_own_environment() -> None:
+    # 2026-12-04: required reviewers apply to every job in an environment, so the
+    # nightly backup gets its own unreviewed, main-only environment, and
+    # production keeps its review for Pulumi.
+    assert "environment: backups" in workflow("backup.yml")
+    assert "environment: backups" in workflow("restore-test.yml")
+    assert "environment: production" in workflow("pulumi.yml")
+    shared = secrets_of("backup.yml", "restore-test.yml") & secrets_of("pulumi.yml")
+    assert shared == {"R2_ACCOUNT_ID"}
+
+
+def test_credentials_document_the_backups_environment() -> None:
+    credentials = (RUNBOOKS / "credentials.md").read_text()
+    assert "`backups`" in credentials
+    assert "Selected branches" in credentials
+    assert "verify the cleanest setting" not in credentials
+
+
 @pytest.mark.parametrize("name", ["credentials", "setup-database"])
 def test_backup_token_comes_after_first_apply(name: str) -> None:
     # First run (2026-12-03): the backup bucket the token is scoped to exists only

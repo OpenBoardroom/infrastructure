@@ -14,7 +14,7 @@ permissions:
 jobs:
   restore:
     runs-on: ubuntu-latest
-    environment: production
+    environment: backups
     services:
       postgres:
         image: postgres:17

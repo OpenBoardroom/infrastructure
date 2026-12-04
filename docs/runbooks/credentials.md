@@ -6,14 +6,19 @@ Every credential belongs to the organization's accounts and is created by Quinn 
 
 ## GitHub Actions secrets
 
-Set as **environment secrets** of the `infrastructure` repository's `production` environment, not as org-level or repository secrets: only environment secrets wait for the environment's approval.
+Set as **environment secrets** of the `infrastructure` repository, not as org-level or repository secrets: only environment secrets are guarded by an environment's rules. A required reviewer applies to every job that uses its environment, so the scheduled backups have an environment of their own (2026-12-04). Set up both environments before adding secrets (Quinn, repository settings → Environments):
 
-**Set up the environment first** (Quinn, repository settings → Environments → `production`): add yourself as a **required reviewer**. Then every run that uses these secrets (a pull request's `pulumi preview`, the `pulumi up` after a merge, each backup and restore test) waits for your approval, so no branch's code gets them unreviewed. For the nightly backup to run unattended, allow the `backup.yml` and `restore-test.yml` runs from `main` to skip review, or approve them as they come **(verify the cleanest setting at setup)**.
+| Environment | Rules | Secrets | Used by |
+|---|---|---|---|
+| `production` | You as a **required reviewer**. Every run waits for your approval (a pull request's `pulumi preview`, the `pulumi up` after a merge), so no branch's code gets these secrets unreviewed | `CLOUDFLARE_API_TOKEN`, `R2_ACCOUNT_ID`, `R2_STATE_ACCESS_KEY_ID`, `R2_STATE_SECRET_ACCESS_KEY`, `PULUMI_CONFIG_PASSPHRASE`, `DB_HOST`, `WEB_RO_PASSWORD` | `pulumi.yml` |
+| `backups` | No reviewer, so the nightly backup and monthly restore test run unattended. **Deployment branches: Selected branches, `main` only**, so only code merged to `main` gets these secrets | `BACKUP_DATABASE_URL`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY`, `R2_ACCOUNT_ID` | `backup.yml`, `restore-test.yml` |
+
+The `main`-only rule is only as strong as `main` itself: protect it with a ruleset that requires a pull request and blocks force pushes and deletion. Without review, `backups` exposes read-only database access and the backup bucket to whatever is on `main`, and nothing more.
 
 | Secret | What it is | Scope | Used by | Rotate |
 |---|---|---|---|---|
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API token for Pulumi | Account: Hyperdrive Edit, Workers R2 Storage Edit, on the org's account only | `pulumi.yml` | Create a new token, update the secret, run `pulumi preview` on a PR, then delete the old token |
-| `R2_ACCOUNT_ID` | The org's Cloudflare account ID (not secret, kept with the others) | — | all three workflows | Only if the account changes |
+| `R2_ACCOUNT_ID` | The org's Cloudflare account ID (not secret, kept with the others) | — | all three workflows (set in both environments) | Only if the account changes |
 | `R2_STATE_ACCESS_KEY_ID`, `R2_STATE_SECRET_ACCESS_KEY` | R2 S3 credentials for Pulumi's state | Object Read & Write on bucket `openboardroom-pulumi-state` only | `pulumi.yml` | Create a new R2 API token for that bucket, update both secrets, delete the old token |
 | `PULUMI_CONFIG_PASSPHRASE` | Encrypts Pulumi's secret config in the state | — | `pulumi.yml` | `pulumi stack change-secrets-provider` with the new passphrase from a trusted machine, then update the secret. Losing it means re-setting the secret config, not losing resources |
 | `DB_HOST` | The database host name | — | `pulumi.yml` (Hyperdrive's origin) | Changes only when moving hosts (`move-hosts.md`) |
