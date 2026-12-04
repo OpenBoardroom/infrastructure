@@ -1,5 +1,6 @@
 """Tests for the backup helpers and workflows (BR-47)."""
 
+import re
 from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
@@ -53,6 +54,27 @@ def test_round_trip(pg: PostgresContainer) -> None:
         assert code == 0, output
     with psycopg.connect(url(pg, "restored")) as conn:
         assert compare_counts(expected, table_counts(conn)) == []
+
+
+def test_backup_leaves_out_host_extensions(pg: PostgresContainer) -> None:
+    # First restore test (2026-12-03): the dump carried Crunchy Bridge's pgaudit,
+    # which stock postgres:17 lacks. Our schema uses no extensions, so the backup
+    # carries none and restores on any host. pg_trgm stands in for the host's.
+    workflow = (ROOT / ".github" / "workflows" / "backup.yml").read_text()
+    match = re.search(r'pg_dump (-Fc.*?)"\$DATABASE_URL"', workflow)
+    assert match, "backup.yml's pg_dump command not found"
+    with psycopg.connect(url(pg, "source"), autocommit=True) as conn:
+        conn.execute("create extension pg_trgm; create table companies (id int)")
+    code, output = pg.exec(
+        ["sh", "-c", f"pg_dump {match[1]}-U {pg.username} -d source -f /tmp/h.dump"]
+    )
+    assert code == 0, output
+    code, output = pg.exec(["pg_restore", "-l", "/tmp/h.dump"])
+    assert code == 0, output
+    assert isinstance(output, bytes)
+    toc = output.decode()
+    assert "TABLE public companies" in toc
+    assert " EXTENSION " not in toc
 
 
 def test_backup_workflow_fails_on_empty_upload() -> None:

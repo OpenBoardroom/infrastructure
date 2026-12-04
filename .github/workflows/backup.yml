@@ -37,9 +37,11 @@ jobs:
         run: |
           HOST=$(printf '%s' "$DATABASE_URL" | sed -E 's#^[a-z]+://[^@]*@([^:/?]+).*#\1#')
           echo "::add-mask::$HOST"
+      # Leave out every extension: the host installs its own (Crunchy Bridge's
+      # pgaudit), which a stock Postgres can't restore, and our schema uses none.
       - name: Dump with the server's own major version
         run: |
-          docker run --rm -e DATABASE_URL postgres:17 sh -c 'pg_dump -Fc "$DATABASE_URL"' > backup.dump
+          docker run --rm -e DATABASE_URL postgres:17 sh -c 'pg_dump -Fc --exclude-extension="*" "$DATABASE_URL"' > backup.dump
           test -s backup.dump
       - name: Record table counts
         run: uv run python -m infra.backup counts "$DATABASE_URL" backup.counts.json
