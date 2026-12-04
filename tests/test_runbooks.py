@@ -58,3 +58,10 @@ def test_secrets_are_environment_secrets() -> None:
     credentials = (RUNBOOKS / "credentials.md").read_text()
     assert "environment secrets" in credentials
     assert "required reviewer" in credentials
+
+
+@pytest.mark.parametrize("name", ["credentials", "setup-database"])
+def test_backup_token_comes_after_first_apply(name: str) -> None:
+    # First run (2026-12-03): the backup bucket the token is scoped to exists only
+    # once `pulumi up` creates it, so the first backup ran without credentials.
+    assert "after the first `pulumi up`" in (RUNBOOKS / f"{name}.md").read_text()
