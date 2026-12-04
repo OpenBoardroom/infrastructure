@@ -2,7 +2,7 @@
 
 Every credential belongs to the organization's accounts and is created by Quinn by hand, one per purpose (ADR-0005). None can create other credentials. Nothing here holds a real value: this repository is public.
 
-**R2 must be activated first** (Cloudflare dashboard → R2 → Purchase R2; the free tier needs a card on file). Until it is, the account's S3 endpoint refuses every connection with "tls: handshake failure", and after activation it took about five minutes to start answering (2026-12-02). Create the R2 buckets and API tokens after activation.
+**R2 must be activated first** (Cloudflare dashboard → R2 → Purchase R2; the free tier needs a card on file). Until it is, the account's S3 endpoint refuses every connection with "tls: handshake failure", and after activation it took about five minutes to start answering (2026-12-02). Create the state bucket and its API token after activation. Create the backup bucket's token after the first `pulumi up`: Pulumi creates that bucket, and a token can only be scoped to a bucket that exists. Until it's set, the backup fails at the upload with "Unable to locate credentials" (2026-12-03).
 
 ## GitHub Actions secrets
 
