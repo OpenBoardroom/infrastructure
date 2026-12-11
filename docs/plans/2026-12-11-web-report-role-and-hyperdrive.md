@@ -17,10 +17,10 @@
 - **Secret names:** the Pulumi config key is `webReportPassword`, and the GitHub Actions secret is `WEB_REPORT_PASSWORD`. The psql variable is `web_report_password`.
 - **Stack output name:** `report_hyperdrive_id`.
 - **Rollout order (spec Constraints):**
-  1. Quinn runs `roles.sql` on production with the new password.
-  2. Quinn sets `WEB_REPORT_PASSWORD`.
-  3. Merge; CI's `pulumi up` creates the Hyperdrive config.
-  4. Only then the backend migration's grants (backend plan) and the frontend.
+  1. Quinn sets the GitHub Actions secret `WEB_REPORT_PASSWORD` in the `production` environment.
+  2. Quinn reruns `db/roles.sql` on production with `web_report_password`.
+  3. Merge; CI's `pulumi up` creates the Hyperdrive config. This ships before the backend migration, which is safe because `web_report` can only connect until the migration grants it anything.
+  4. Then the backend migration's grants (backend plan), then the frontend.
 
 ## Review Focus
 
@@ -75,3 +75,4 @@
 1. Generate a password, and set the GitHub Actions secret `WEB_REPORT_PASSWORD` in the `production` environment.
 2. Rerun `db/roles.sql` on production as the admin, with every password variable, including the new `web_report_password`.
 3. Merge. After your approval, CI's `pulumi up` creates the config. Record `report_hyperdrive_id` in the frontend PR.
+4. Then the backend migration's grants (backend plan), then the frontend.
