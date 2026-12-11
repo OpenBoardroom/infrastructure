@@ -68,9 +68,11 @@ jobs:
           pulumi config set accountId "$CLOUDFLARE_ACCOUNT_ID"
           printf '%s' "$DB_HOST" | pulumi config set --secret dbHost
           printf '%s' "$WEB_RO_PASSWORD" | pulumi config set --secret webRoPassword
+          printf '%s' "$WEB_REPORT_PASSWORD" | pulumi config set --secret webReportPassword
         env:
           DB_HOST: ${{ secrets.DB_HOST }}
           WEB_RO_PASSWORD: ${{ secrets.WEB_RO_PASSWORD }}
+          WEB_REPORT_PASSWORD: ${{ secrets.WEB_REPORT_PASSWORD }}
       - name: Preview
         if: steps.ready.outputs.ok == 'true' && github.event_name == 'pull_request'
         run: pulumi preview --stack production --diff

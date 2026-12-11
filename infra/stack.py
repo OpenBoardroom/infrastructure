@@ -2,7 +2,8 @@
 
 The database host is provisioned by hand (docs/runbooks/setup-database.md) and
 reached here only through config, so it can be replaced without touching this
-code. Hyperdrive connects to it as ``web_ro``. The R2 bucket holds the nightly
+code. Hyperdrive connects to it as ``web_ro`` (reads) and ``web_report`` (reader
+reports, caching off). The R2 bucket holds the nightly
 backups that the GitHub Actions workflows write.
 """
 
@@ -14,6 +15,7 @@ import pulumi_cloudflare as cloudflare
 
 Access = Literal["direct", "tunnel"]
 HYPERDRIVE_NAME = "openboardroom-web-ro"
+REPORT_HYPERDRIVE_NAME = "openboardroom-web-report"
 BACKUP_BUCKET = "openboardroom-db-backups"
 SECONDS_PER_DAY = 86_400
 
@@ -30,6 +32,7 @@ class StackConfig:
         port: The database port.
         database: The database name.
         web_ro_password: ``web_ro``'s password, from encrypted config.
+        web_report_password: ``web_report``'s password, from encrypted config.
         retention_days: How long backups stay in R2.
     """
 
@@ -39,6 +42,7 @@ class StackConfig:
     port: int
     database: str
     web_ro_password: pulumi.Output[str]
+    web_report_password: pulumi.Output[str]
     retention_days: int
 
 
@@ -47,6 +51,7 @@ class StackOutputs:
     """What the frontend and the backup workflows read."""
 
     hyperdrive_id: pulumi.Output[str]
+    report_hyperdrive_id: pulumi.Output[str]
     backup_bucket: pulumi.Output[str]
     retention_id: pulumi.Output[str]
 
@@ -66,6 +71,7 @@ def load_config() -> StackConfig:
         port=cfg.get_int("dbPort") or 5432,
         database=cfg.get("dbName") or "openboardroom",
         web_ro_password=cfg.require_secret("webRoPassword"),
+        web_report_password=cfg.require_secret("webReportPassword"),
         retention_days=cfg.get_int("backupRetentionDays") or 30,
     )
 
@@ -94,6 +100,21 @@ def build(cfg: StackConfig) -> StackOutputs:
             password=cfg.web_ro_password,
         ),
     )
+    # Same host and database, a different role. Caching is off: the role only inserts.
+    report_hyperdrive = cloudflare.HyperdriveConfig(
+        REPORT_HYPERDRIVE_NAME,
+        account_id=cfg.account_id,
+        name=REPORT_HYPERDRIVE_NAME,
+        origin=cloudflare.HyperdriveConfigOriginArgs(
+            scheme="postgres",
+            host=cfg.host,
+            port=cfg.port,
+            database=cfg.database,
+            user="web_report",
+            password=cfg.web_report_password,
+        ),
+        caching=cloudflare.HyperdriveConfigCachingArgs(disabled=True),
+    )
     bucket = cloudflare.R2Bucket(BACKUP_BUCKET, account_id=cfg.account_id, name=BACKUP_BUCKET)
     retention = cloudflare.R2BucketLifecycle(
         f"{BACKUP_BUCKET}-retention",
@@ -114,5 +135,8 @@ def build(cfg: StackConfig) -> StackOutputs:
         ],
     )
     return StackOutputs(
-        hyperdrive_id=hyperdrive.id, backup_bucket=bucket.name, retention_id=retention.id
+        hyperdrive_id=hyperdrive.id,
+        report_hyperdrive_id=report_hyperdrive.id,
+        backup_bucket=bucket.name,
+        retention_id=retention.id,
     )
