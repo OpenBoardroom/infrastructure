@@ -10,7 +10,7 @@ Set as **environment secrets** of the `infrastructure` repository, not as org-le
 
 | Environment | Rules | Secrets | Used by |
 |---|---|---|---|
-| `production` | You as a **required reviewer**. Every run waits for your approval (a pull request's `pulumi preview`, the `pulumi up` after a merge), so no branch's code gets these secrets unreviewed | `CLOUDFLARE_API_TOKEN`, `R2_ACCOUNT_ID`, `R2_STATE_ACCESS_KEY_ID`, `R2_STATE_SECRET_ACCESS_KEY`, `PULUMI_CONFIG_PASSPHRASE`, `DB_HOST`, `WEB_RO_PASSWORD` | `pulumi.yml` |
+| `production` | You as a **required reviewer**. Every run waits for your approval (a pull request's `pulumi preview`, the `pulumi up` after a merge), so no branch's code gets these secrets unreviewed | `CLOUDFLARE_API_TOKEN`, `R2_ACCOUNT_ID`, `R2_STATE_ACCESS_KEY_ID`, `R2_STATE_SECRET_ACCESS_KEY`, `PULUMI_CONFIG_PASSPHRASE`, `DB_HOST`, `WEB_RO_PASSWORD`, `WEB_REPORT_PASSWORD` | `pulumi.yml` |
 | `backups` | No reviewer, so the nightly backup and monthly restore test run unattended. **Deployment branches: Selected branches, `main` only**, so only code merged to `main` gets these secrets | `BACKUP_DATABASE_URL`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY`, `R2_ACCOUNT_ID` | `backup.yml`, `restore-test.yml` |
 
 The `main`-only rule is only as strong as `main` itself: protect it with a ruleset that requires a pull request and blocks force pushes and deletion. Without review, `backups` exposes read-only database access and the backup bucket to whatever is on `main`, and nothing more.
@@ -23,6 +23,7 @@ The `main`-only rule is only as strong as `main` itself: protect it with a rules
 | `PULUMI_CONFIG_PASSPHRASE` | Encrypts Pulumi's secret config in the state | — | `pulumi.yml` | `pulumi stack change-secrets-provider` with the new passphrase from a trusted machine, then update the secret. Losing it means re-setting the secret config, not losing resources |
 | `DB_HOST` | The database host name | — | `pulumi.yml` (Hyperdrive's origin) | Changes only when moving hosts (`move-hosts.md`) |
 | `WEB_RO_PASSWORD` | `web_ro`'s password | — | `pulumi.yml` (Hyperdrive) | Rerun `db/roles.sql` with a new password, update the secret, rerun `pulumi.yml` on `main`. Hyperdrive reconnects with the new password |
+| `WEB_REPORT_PASSWORD` | `web_report`'s password | — | `pulumi.yml` (Hyperdrive) | Rerun `db/roles.sql` with a new password, update the secret, rerun `pulumi.yml` on `main`. Hyperdrive reconnects with the new password |
 | `BACKUP_DATABASE_URL` | `postgres://backup_ro:<password>@<host>:5432/openboardroom?sslmode=require` | read-only | `backup.yml` | Rerun `db/roles.sql` with a new `backup_ro` password, update the secret |
 | `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY` | R2 S3 credentials for backups | Object Read & Write on bucket `openboardroom-db-backups` only | `backup.yml`, `restore-test.yml` | Create a new R2 API token for that bucket, update both secrets, delete the old token |
 
@@ -34,9 +35,10 @@ The `main`-only rule is only as strong as `main` itself: protect it with a rules
 | `obr_owner` | Quinn's password manager; the laptop's `DATABASE_URL` for dbmate | Rerun `db/roles.sql` |
 | `pipeline_rw` | Quinn's password manager; the laptop's `OBR_DATABASE_URL` | Rerun `db/roles.sql`, update the laptop's `.env` |
 | `web_ro` | `WEB_RO_PASSWORD`, and Hyperdrive | As above |
+| `web_report` | `WEB_REPORT_PASSWORD`, and Hyperdrive | As above |
 | `backup_ro` | `BACKUP_DATABASE_URL` | As above |
 
-`db/roles.sql` is safe to rerun: it keeps the roles and only sets new passwords. It takes all four passwords on every run, so rotating one means passing the other three unchanged. Update the rotated role's one consumer straight away; nothing else uses it.
+`db/roles.sql` is safe to rerun: it keeps the roles and only sets new passwords. It takes all five passwords on every run, so rotating one means passing the other four unchanged. Update the rotated role's one consumer straight away; nothing else uses it.
 
 ## Accounts
 

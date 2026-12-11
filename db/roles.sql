@@ -4,7 +4,8 @@
 --
 --   psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -v db=openboardroom \
 --     -v obr_owner_password=... -v pipeline_rw_password=... \
---     -v web_ro_password=... -v backup_ro_password=... -f db/roles.sql
+--     -v web_ro_password=... -v web_report_password=... \
+--     -v backup_ro_password=... -f db/roles.sql
 --
 -- Values are passed as psql variables and quoted with :'name', so a password
 -- can hold any character. Roles are created with Postgres's defaults (no
@@ -32,6 +33,12 @@ select not exists (select 1 from pg_roles where rolname = 'web_ro') as create_we
 create role web_ro login;
 \endif
 alter role web_ro with login password :'web_ro_password';
+
+select not exists (select 1 from pg_roles where rolname = 'web_report') as create_web_report \gset
+\if :create_web_report
+create role web_report login;
+\endif
+alter role web_report with login password :'web_report_password';
 
 select not exists (select 1 from pg_roles where rolname = 'backup_ro') as create_backup_ro \gset
 \if :create_backup_ro

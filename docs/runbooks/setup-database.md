@@ -10,12 +10,13 @@ The first run of [move-hosts.md](move-hosts.md): from the development database o
 
 ## 2. Create the roles
 
-Choose four passwords and keep them in the password manager. From the laptop, with the admin URL in `ADMIN_URL` (never typed into a file in a repository):
+Choose five passwords and keep them in the password manager. From the laptop, with the admin URL in `ADMIN_URL` (never typed into a file in a repository):
 
 ```sh
 psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -v db=openboardroom \
   -v obr_owner_password=… -v pipeline_rw_password=… \
-  -v web_ro_password=… -v backup_ro_password=… -f db/roles.sql
+  -v web_ro_password=… -v web_report_password=… \
+  -v backup_ro_password=… -f db/roles.sql
 ```
 
 If the host's admin can't change the database's owner, it needs membership in `obr_owner` first (`grant obr_owner to <admin>`) **(verify on Crunchy Bridge)**.

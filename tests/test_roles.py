@@ -1,4 +1,4 @@
-"""Tests for db/roles.sql: the four roles, created portably on any Postgres 17 (BR-47)."""
+"""Tests for db/roles.sql: the five roles, created portably on any Postgres 17 (BR-47)."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -8,7 +8,7 @@ import pytest
 from testcontainers.community.postgres import PostgresContainer
 
 ROOT = Path(__file__).resolve().parents[1]
-ROLES = ("obr_owner", "pipeline_rw", "web_ro", "backup_ro")
+ROLES = ("obr_owner", "pipeline_rw", "web_ro", "web_report", "backup_ro")
 DB = "openboardroom"
 
 
@@ -44,7 +44,7 @@ def admin(pg: PostgresContainer) -> psycopg.Connection:
 PASSWORDS = {role: f"{role}-first" for role in ROLES}
 
 
-def test_creates_the_four_roles(pg: PostgresContainer) -> None:
+def test_creates_the_five_roles(pg: PostgresContainer) -> None:
     code, output = run_roles(pg, PASSWORDS)
     assert code == 0, output
     with admin(pg) as conn:
@@ -78,14 +78,18 @@ def test_rerun_is_idempotent_and_rotates_passwords(pg: PostgresContainer) -> Non
             assert conn.execute("select current_user").fetchone() == (role,)
     with pytest.raises(psycopg.OperationalError):
         login(pg, "web_ro", PASSWORDS["web_ro"])
+    with pytest.raises(psycopg.OperationalError):
+        login(pg, "web_report", PASSWORDS["web_report"])
 
 
 def test_password_with_quotes_is_safe(pg: PostgresContainer) -> None:
-    tricky = {**PASSWORDS, "web_ro": 'it\'s a "test" \\ value; drop role pipeline_rw;--'}
+    value = 'it\'s a "test" \\ value; drop role pipeline_rw;--'
+    tricky = {**PASSWORDS, "web_ro": value, "web_report": value}
     code, output = run_roles(pg, tricky)
     assert code == 0, output
-    with login(pg, "web_ro", tricky["web_ro"]) as conn:
-        assert conn.execute("select current_user").fetchone() == ("web_ro",)
+    for role in ("web_ro", "web_report"):
+        with login(pg, role, tricky[role]) as conn:
+            assert conn.execute("select current_user").fetchone() == (role,)
     with admin(pg) as conn:
         assert conn.execute(
             "select count(*) from pg_roles where rolname = 'pipeline_rw'"
@@ -99,3 +103,11 @@ def test_public_cannot_create_in_schema(pg: PostgresContainer) -> None:
         pytest.raises(psycopg.errors.InsufficientPrivilege),
     ):
         conn.execute("create table intruder (id int)")
+
+
+def test_web_report_has_no_privileges(pg: PostgresContainer) -> None:
+    assert run_roles(pg, PASSWORDS)[0] == 0
+    with login(pg, "web_report", PASSWORDS["web_report"]) as conn:
+        assert conn.execute("select 1 from pg_tables limit 1").fetchone() == (1,)
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute("create table x ()")
