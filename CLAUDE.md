@@ -23,7 +23,7 @@ Infrastructure as code, backups, and runbooks: the portable database roles (`db/
 
 ## Contracts with other repos
 
-- **backend:** its migrations grant to the roles `db/roles.sql` creates (`obr_owner`, `pipeline_rw`, `web_ro`, `backup_ro`). A new role or a renamed one changes both repos, producer (this repo) first.
+- **backend:** its migrations grant to the roles `db/roles.sql` creates (`obr_owner`, `pipeline_rw`, `web_ro`, `backup_ro`, `web_report`: the website's insert-only login for reader reports; the backend migration grants it INSERT on four columns of `reader_reports`). A new role or a renamed one changes both repos, producer (this repo) first.
 - **frontend:** reads the Pulumi output `hyperdrive_id` into `wrangler.jsonc`.
 
 ## Pitfalls

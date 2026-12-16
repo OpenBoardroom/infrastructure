@@ -6,4 +6,5 @@ from infra.stack import build, load_config
 
 outputs = build(load_config())
 pulumi.export("hyperdrive_id", outputs.hyperdrive_id)
+pulumi.export("report_hyperdrive_id", outputs.report_hyperdrive_id)
 pulumi.export("backup_bucket", outputs.backup_bucket)
