@@ -16,6 +16,31 @@
 
 \set ON_ERROR_STOP on
 
+-- Check every password before changing any role. Postgres clears a password set
+-- to '' ("has no password assigned"), so an unset shell variable passed as
+-- -v web_ro_password="$X" would lock Hyperdrive out of the database (2026-12-17).
+-- An unset psql variable fails here too, as a syntax error.
+select :'obr_owner_password' = '' as empty_obr_owner,
+       :'pipeline_rw_password' = '' as empty_pipeline_rw,
+       :'web_ro_password' = '' as empty_web_ro,
+       :'web_report_password' = '' as empty_web_report,
+       :'backup_ro_password' = '' as empty_backup_ro \gset
+\if :empty_obr_owner
+do $$ begin raise exception 'obr_owner_password is empty; no role was changed'; end $$;
+\endif
+\if :empty_pipeline_rw
+do $$ begin raise exception 'pipeline_rw_password is empty; no role was changed'; end $$;
+\endif
+\if :empty_web_ro
+do $$ begin raise exception 'web_ro_password is empty; no role was changed'; end $$;
+\endif
+\if :empty_web_report
+do $$ begin raise exception 'web_report_password is empty; no role was changed'; end $$;
+\endif
+\if :empty_backup_ro
+do $$ begin raise exception 'backup_ro_password is empty; no role was changed'; end $$;
+\endif
+
 select not exists (select 1 from pg_roles where rolname = 'obr_owner') as create_obr_owner \gset
 \if :create_obr_owner
 create role obr_owner login;
