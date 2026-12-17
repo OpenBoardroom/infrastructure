@@ -40,6 +40,25 @@ The `main`-only rule is only as strong as `main` itself: protect it with a rules
 
 `db/roles.sql` is safe to rerun: it keeps the roles and only sets new passwords. It takes all five passwords on every run, so rotating one means passing the other four unchanged. Update the rotated role's one consumer straight away; nothing else uses it.
 
+It refuses to run if any password is empty, before changing any role. Postgres treats an empty password as "no password": on 2026-12-17 a rerun to add `web_report` cleared `web_ro`'s password, likely from an unset shell variable. Hyperdrive's open connections kept working and every new one failed, so most pages that read item texts showed "unavailable".
+
+**To set one role's password without the script**, connect as the host admin and use psql's prompt. It hashes the password on your machine and never echoes it:
+
+```
+psql "$ADMIN_URL" -c '\password web_ro'
+```
+
+Enter the value its consumer already holds (`WEB_RO_PASSWORD` for `web_ro`), so nothing else changes. If you no longer have that value, set a new one, update the secret, then rerun `pulumi.yml` on `main`.
+
+To check which roles have a password, run as the host admin (`pg_authid` needs a superuser; Crunchy Bridge's `postgres` role is one **(verify)**):
+
+```sql
+select rolname, rolpassword is not null as has_password
+from pg_authid
+where rolname in ('obr_owner', 'pipeline_rw', 'web_ro', 'web_report', 'backup_ro')
+order by rolname;
+```
+
 ## Accounts
 
 - **Crunchy Bridge:** a team under an org address (`quinn@openboardroom.org`). Add a second owner, or move to a role address, before the handover to the nonprofit.

@@ -82,6 +82,19 @@ def test_rerun_is_idempotent_and_rotates_passwords(pg: PostgresContainer) -> Non
         login(pg, "web_report", PASSWORDS["web_report"])
 
 
+@pytest.mark.parametrize("role", ROLES)
+def test_empty_password_stops_before_changing_any_role(pg: PostgresContainer, role: str) -> None:
+    # Postgres clears a password set to '' ("no password assigned"), which locked
+    # Hyperdrive out of web_ro when an unset shell variable reached -v (2026-12-17).
+    assert run_roles(pg, PASSWORDS)[0] == 0
+    code, output = run_roles(pg, {**PASSWORDS, role: ""})
+    assert code != 0
+    assert f"{role}_password is empty" in output
+    for each in ROLES:
+        with login(pg, each, PASSWORDS[each]) as conn:
+            assert conn.execute("select current_user").fetchone() == (each,)
+
+
 def test_password_with_quotes_is_safe(pg: PostgresContainer) -> None:
     value = 'it\'s a "test" \\ value; drop role pipeline_rw;--'
     tricky = {**PASSWORDS, "web_ro": value, "web_report": value}
